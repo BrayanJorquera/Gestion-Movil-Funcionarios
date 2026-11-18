@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.size
 import com.duoc.gestion_movil_funcionarios.R
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-//imagen |
+//imagen
 //======================================
 
 import androidx.compose.foundation.layout.Arrangement
