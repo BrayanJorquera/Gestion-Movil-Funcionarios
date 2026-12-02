@@ -1,4 +1,5 @@
 package com.duoc.gestion_movil_funcionarios
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -55,13 +56,13 @@ class MainActivity : ComponentActivity() {
                 val drawerState = rememberDrawerState(DrawerValue.Closed)
                 val scope = rememberCoroutineScope()
 
-                LaunchedEffect(key1 = Unit){
+                LaunchedEffect(key1 = Unit) {
                     viewModel.navigationEvents.collectLatest { event ->
-                        when(event){
+                        when (event) {
                             is NavigationEvent.NavigateTo -> {
-                                navController.navigate(event.route.route){
-                                    event.popUpToRoute?.let{
-                                        popUpTo(it.route){
+                                navController.navigate(event.route.route) {
+                                    event.popUpToRoute?.let {
+                                        popUpTo(it.route) {
                                             inclusive = event.inclusive
                                         }
                                     }
@@ -79,124 +80,164 @@ class MainActivity : ComponentActivity() {
                     drawerState = drawerState,
                     drawerContent = {
                         ModalDrawerSheet {
-                            Text("Menú",modifier = Modifier.padding(16.dp))
-                            NavigationDrawerItem(
-                                label = { Text("Perfil") },
-                                selected = false,
-                                onClick = {
-                                    scope.launch { drawerState.close() }
-                                    viewModel.navigateTo(Screen.Profile)
+                            Text(
+                                text = "Menú CMQ Salud",
+                                modifier = Modifier.padding(16.dp),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+
+                            if (!LogedUser.logged) {
+                                NavigationDrawerItem(
+                                    label = { Text("Iniciar Sesión") },
+                                    selected = false,
+                                    onClick = {
+                                        scope.launch { drawerState.close() }
+                                        viewModel.navigateTo(Screen.Login)
+                                    }
+                                )
+                            } else {
+                                NavigationDrawerItem(
+                                    label = { Text("Perfil") },
+                                    selected = false,
+                                    onClick = {
+                                        scope.launch { drawerState.close() }
+                                        viewModel.navigateTo(Screen.Profile)
+                                    }
+                                )
+                                NavigationDrawerItem(
+                                    label = { Text("Configuración") },
+                                    selected = false,
+                                    onClick = {
+                                        scope.launch { drawerState.close() }
+                                        viewModel.navigateTo(Screen.Settings)
+                                    }
+                                )
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    thickness = 1.dp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                when (LogedUser.rol) {
+                                    Rol.FuncionarioSalud -> {
+                                        NavigationDrawerItem(
+                                            label = { Text("Mis Documentos (Funcionario)") },
+                                            selected = false,
+                                            onClick = {
+                                                scope.launch { drawerState.close() }
+                                                viewModel.navigateTo(Screen.Funcionario)
+                                            }
+                                        )
+                                    }
+                                    Rol.PersonalAdministrativo -> {
+                                        NavigationDrawerItem(
+                                            label = { Text("Gestión Documental (Admin.)") },
+                                            selected = false,
+                                            onClick = {
+                                                scope.launch { drawerState.close() }
+                                                viewModel.navigateTo(Screen.Administrativo)
+                                            }
+                                        )
+                                    }
+                                    Rol.JefaturaCentro -> {
+                                        NavigationDrawerItem(
+                                            label = { Text("Revisión Jefatura") },
+                                            selected = false,
+                                            onClick = {
+                                                scope.launch { drawerState.close() }
+                                                viewModel.navigateTo(Screen.Jefatura)
+                                            }
+                                        )
+                                    }
+                                    Rol.RecursosHumanos -> {
+                                        NavigationDrawerItem(
+                                            label = { Text("Gestión RRHH") },
+                                            selected = false,
+                                            onClick = {
+                                                scope.launch { drawerState.close() }
+                                                viewModel.navigateTo(Screen.RrHh)
+                                            }
+                                        )
+                                    }
+                                    Rol.AdministradorSistema -> {
+                                        NavigationDrawerItem(
+                                            label = { Text("Administrador del Sistema") },
+                                            selected = false,
+                                            onClick = {
+                                                scope.launch { drawerState.close() }
+                                                viewModel.navigateTo(Screen.Admin)
+                                            }
+                                        )
+                                    }
+                                    Rol.AreaTICiberseguridad -> {
+                                        NavigationDrawerItem(
+                                            label = { Text("Auditoría TI y Ciberseguridad") },
+                                            selected = false,
+                                            onClick = {
+                                                scope.launch { drawerState.close() }
+                                                viewModel.navigateTo(Screen.Tecnologias)
+                                            }
+                                        )
+                                    }
+                                    Rol.SupervisorInstitucional -> {
+                                        NavigationDrawerItem(
+                                            label = { Text("Supervisión y Trazabilidad") },
+                                            selected = false,
+                                            onClick = {
+                                                scope.launch { drawerState.close() }
+                                                viewModel.navigateTo(Screen.Supervistor)
+                                            }
+                                        )
+                                    }
+                                    else -> {}
                                 }
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Configuracion") },
-                                selected = false,
-                                onClick = {
-                                    scope.launch { drawerState.close() }
-                                    viewModel.navigateTo(Screen.Settings)
-                                }
-                            )
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                thickness = 1.dp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Funcionario de Salud") },
-                                selected = false,
-                                onClick = {
-                                    scope.launch { drawerState.close() }
-                                    viewModel.navigateTo(Screen.Funcionario)
-                                }
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Personal Administrativo") },
-                                selected = false,
-                                onClick = {
-                                    scope.launch { drawerState.close() }
-                                    viewModel.navigateTo(Screen.Administrativo)
-                                }
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Jefatura del Centro") },
-                                selected = false,
-                                onClick = {
-                                    scope.launch { drawerState.close() }
-                                    viewModel.navigateTo(Screen.Jefatura)
-                                }
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Recursos Humanos") },
-                                selected = false,
-                                onClick = {
-                                    scope.launch { drawerState.close() }
-                                    viewModel.navigateTo(Screen.RrHh)
-                                }
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Administrador del Sistema") },
-                                selected = false,
-                                onClick = {
-                                    scope.launch { drawerState.close() }
-                                    viewModel.navigateTo(Screen.Admin)
-                                }
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Area TI y ciberseguridad") },
-                                selected = false,
-                                onClick = {
-                                    scope.launch { drawerState.close() }
-                                    viewModel.navigateTo(Screen.Tecnologias)
-                                }
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Supervisor Institucional") },
-                                selected = false,
-                                onClick = {
-                                    scope.launch { drawerState.close() }
-                                    viewModel.navigateTo(Screen.Supervistor)
-                                }
-                            )
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                thickness = 1.dp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Cerrar Sesion") },
-                                selected = false,
-                                onClick = {
-                                    LogedUser.logged = false
-                                    LogedUser.rol = Rol.Null
-                                    viewModel.navigateTo(Screen.Login)
-                                }
-                            )
+
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    thickness = 1.dp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                NavigationDrawerItem(
+                                    label = { Text("Cerrar Sesión") },
+                                    selected = false,
+                                    onClick = {
+                                        scope.launch { drawerState.close() }
+                                        LogedUser.logged = false
+                                        LogedUser.numrun = 0
+                                        LogedUser.dvrun = ""
+                                        LogedUser.nombre = ""
+                                        LogedUser.correo = ""
+                                        LogedUser.rol = Rol.Null
+                                        viewModel.navigateTo(Screen.Login)
+                                    }
+                                )
+                            }
                         }
                     }
-                ){
+                ) {
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
-                    ){innerPadding ->
+                    ) { innerPadding ->
                         val openDrawer: () -> Unit = {
                             scope.launch { drawerState.open() }
                         }
                         NavHost(
                             navController = navController,
-                            startDestination = Screen.Home.route,
+                            startDestination = Screen.Login.route,
                             modifier = Modifier.padding(innerPadding)
-                        ){
-                            composable(Screen.Home.route){HomeScreen(navController,viewModel,openDrawer) }
-                            composable(Screen.Profile.route){ProfileScreen(navController,viewModel,openDrawer) }
-                            composable(Screen.Settings.route){SettingsScreen(navController,viewModel,openDrawer)}
-                            composable(Screen.Login.route){LoginScreen(navController,loginViewModel)}
+                        ) {
+                            composable(Screen.Home.route) { HomeScreen(navController, viewModel, openDrawer) }
+                            composable(Screen.Profile.route) { ProfileScreen(navController, viewModel, openDrawer) }
+                            composable(Screen.Settings.route) { SettingsScreen(navController, viewModel, openDrawer) }
+                            composable(Screen.Login.route) { LoginScreen(navController, loginViewModel) }
 
-                            composable(Screen.Funcionario.route){FuncionarioScreen(navController,viewModel,openDrawer)}
-                            composable(Screen.Administrativo.route){AdministrativoScreen(navController,viewModel,openDrawer) }
-                            composable(Screen.Jefatura.route){JefaturaScreen(navController,viewModel,openDrawer) }
-                            composable(Screen.RrHh.route){RrHhScreen(navController,viewModel,openDrawer) }
-                            composable(Screen.Admin.route){AdminScreen(navController,viewModel,openDrawer) }
-                            composable(Screen.Tecnologias.route){TecnologiasScreen(navController,viewModel,openDrawer) }
-                            composable(Screen.Supervistor.route){SupervisorScreen(navController,viewModel,openDrawer) }
+                            composable(Screen.Funcionario.route) { FuncionarioScreen(navController, viewModel, openDrawer) }
+                            composable(Screen.Administrativo.route) { AdministrativoScreen(navController, viewModel, openDrawer) }
+                            composable(Screen.Jefatura.route) { JefaturaScreen(navController, viewModel, openDrawer) }
+                            composable(Screen.RrHh.route) { RrHhScreen(navController, viewModel, openDrawer) }
+                            composable(Screen.Admin.route) { AdminScreen(navController, viewModel, openDrawer) }
+                            composable(Screen.Tecnologias.route) { TecnologiasScreen(navController, viewModel, openDrawer) }
+                            composable(Screen.Supervistor.route) { SupervisorScreen(navController, viewModel, openDrawer) }
                         }
                     }
                 }
