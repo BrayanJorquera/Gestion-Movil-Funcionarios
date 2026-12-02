@@ -12,6 +12,7 @@ private val hashList: Map<String, String> = mapOf(  "Funcionario_M@salud.cmq.cl"
                                                     "AreaTIC@salud.cmq.cl" to  """mwWhM.n""",
                                                     "Supervisor@salud.cmq.cl" to """Ec`>~Lksl""")
 
-fun validatePassword(correo:String,contrasena:String): Boolean {
-    return (hashList[correo] == hashPasword(correo, contrasena))
+fun validatePassword(correo: String, contrasena: String): Boolean {
+    val hashGuardado = hashList.entries.find { it.key.equals(correo, ignoreCase = true) }?.value
+    return hashGuardado != null && hashGuardado == hashPasword(correo, contrasena)
 }
