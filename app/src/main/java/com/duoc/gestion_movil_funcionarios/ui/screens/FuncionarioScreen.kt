@@ -31,6 +31,12 @@ import com.duoc.gestion_movil_funcionarios.ui.components.FormularioSubirDocument
 import com.duoc.gestion_movil_funcionarios.ui.components.TarjetaDocumento
 import com.duoc.gestion_movil_funcionarios.viewmodel.DocumentoViewModel
 import com.duoc.gestion_movil_funcionarios.viewmodel.MainViewModel
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.CircularProgressIndicator
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,6 +85,27 @@ fun FuncionarioScreen(
                             documentoViewModel.subirDocumento(titulo, tipo, uri, soloPropios = true)
                         }
                     )
+                }
+                if (uiState.cargando) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                strokeWidth = 2.5.dp
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = "Sincronizando con servidor...",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
                 }
 
                 uiState.error?.let { err ->
