@@ -5,6 +5,8 @@ import com.duoc.gestion_movil_funcionarios.model.Documento
 import com.duoc.gestion_movil_funcionarios.model.EstadoDocumento
 import com.duoc.gestion_movil_funcionarios.model.RegistroAuditoria
 import com.duoc.gestion_movil_funcionarios.model.TipoDocumento
+import com.duoc.gestion_movil_funcionarios.network.DocumentoDto
+import com.duoc.gestion_movil_funcionarios.network.RetrofitClient
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -19,40 +21,70 @@ object DocumentoRepository {
             autorCorreo = "Funcionario_M@salud.cmq.cl",
             autorNombre = "Funcionario Mañana",
             fechaCarga = LocalDateTime.now().minusDays(2)
-        ),
-        Documento(
-            id = "DOC-002",
-            titulo = "Licencia Médica Reposo 3 días",
-            tipo = TipoDocumento.LICENCIA_MEDICA,
-            estado = EstadoDocumento.APROBADO,
-            autorCorreo = "Funcionario_T@salud.cmq.cl",
-            autorNombre = "Funcionario Tarde",
-            fechaCarga = LocalDateTime.now().minusDays(5),
-            observacion = "Validado por RRHH"
-        ),
-        Documento(
-            id = "DOC-003",
-            titulo = "Certificado Capacitación IAAS",
-            tipo = TipoDocumento.CERTIFICADO,
-            estado = EstadoDocumento.PENDIENTE,
-            autorCorreo = "Administrativo_M@salud.cmq.cl",
-            autorNombre = "Administrativo Mañana",
-            fechaCarga = LocalDateTime.now().minusHours(6)
         )
     )
 
-    private val registrosAuditoria = mutableListOf(
-        RegistroAuditoria(
-            id = "AUD-001",
-            documentoId = "DOC-002",
-            documentoTitulo = "Licencia Médica Reposo 3 días",
-            usuarioCorreo = "RRHH@salud.cmq.cl",
-            usuarioRol = "RecursosHumanos",
-            accion = AccionAuditoria.APROBACION,
-            fechaHora = LocalDateTime.now().minusDays(4),
-            detalle = "Validado por RRHH"
+    private val registrosAuditoria = mutableListOf<RegistroAuditoria>()
+
+    //==========MÉTODOS CONECTADOS A API REST==========
+
+    suspend fun sincronizarDesdeApi(): List<Documento> {
+        val remotos = RetrofitClient.apiService.getDocumentos().map { it.toDomain() }
+        documentos.clear()
+        documentos.addAll(remotos)
+        return documentos.toList()
+    }
+
+    suspend fun agregarDocumentoApi(
+        titulo: String,
+        tipo: TipoDocumento,
+        autorCorreo: String,
+        rolUsuario: String
+    ): Documento {
+        val dto = DocumentoDto(
+            titulo = titulo.trim(),
+            tipo = tipo.etiqueta,
+            autor = autorCorreo,
+            estado = EstadoDocumento.PENDIENTE.etiqueta
         )
-    )
+        val creado = RetrofitClient.apiService.crearDocumento(dto).toDomain()
+        documentos.add(0, creado)
+        registrarEvento(
+            documento = creado,
+            usuarioCorreo = autorCorreo,
+            usuarioRol = rolUsuario,
+            accion = AccionAuditoria.CREACION,
+            detalle = "Registrado vía API REST (POST)"
+        )
+        return creado
+    }
+
+    suspend fun actualizarEstadoApi(
+        documentoId: String,
+        nuevoEstado: EstadoDocumento,
+        observacion: String,
+        revisorCorreo: String,
+        revisorRol: String
+    ): Boolean {
+        val actualizadoDto = RetrofitClient.apiService.actualizarEstado(
+            id = documentoId,
+            body = mapOf("estado" to nuevoEstado.etiqueta)
+        )
+        val index = documentos.indexOfFirst { it.id == documentoId }
+        val actualizado = actualizadoDto.toDomain().copy(observacion = observacion.trim())
+        if (index != -1) {
+            documentos[index] = actualizado
+        }
+        val accion = when (nuevoEstado) {
+            EstadoDocumento.APROBADO -> AccionAuditoria.APROBACION
+            EstadoDocumento.RECHAZADO -> AccionAuditoria.RECHAZO
+            EstadoDocumento.PENDIENTE -> AccionAuditoria.VISUALIZACION
+        }
+        registrarEvento(actualizado, revisorCorreo, revisorRol, accion, observacion)
+        return true
+    }
+
+    //============MÉTODOS LOCALES (MANTENIDOS PARA COMPATIBILIDAD CON TESTS==========
 
     fun obtenerTodos(): List<Documento> = documentos.toList()
 
@@ -82,13 +114,7 @@ object DocumentoRepository {
             uriArchivo = uriArchivo
         )
         documentos.add(0, nuevoDoc)
-        registrarEvento(
-            documento = nuevoDoc,
-            usuarioCorreo = autorCorreo,
-            usuarioRol = rolUsuario,
-            accion = AccionAuditoria.CREACION,
-            detalle = if (uriArchivo != null) "Con archivo adjunto" else "Sin archivo adjunto"
-        )
+        registrarEvento(nuevoDoc, autorCorreo, rolUsuario, AccionAuditoria.CREACION, "Creación local")
         return nuevoDoc
     }
 
@@ -108,12 +134,19 @@ object DocumentoRepository {
         )
         documentos[index] = actualizado
 
-        val accion = when (nuevoEstado) {
-            EstadoDocumento.APROBADO -> AccionAuditoria.APROBACION
-            EstadoDocumento.RECHAZADO -> AccionAuditoria.RECHAZO
-            EstadoDocumento.PENDIENTE -> AccionAuditoria.VISUALIZACION
+        val accion = if (nuevoEstado == EstadoDocumento.APROBADO) {
+            AccionAuditoria.APROBACION
+        } else {
+            AccionAuditoria.RECHAZO
         }
-        registrarEvento(actualizado, revisorCorreo, revisorRol, accion, observacion)
+
+        registrarEvento(
+            documento = actualizado,
+            usuarioCorreo = revisorCorreo,
+            usuarioRol = revisorRol,
+            accion = accion,
+            detalle = observacion.trim().ifBlank { "Estado actualizado a ${nuevoEstado.etiqueta}" }
+        )
         return true
     }
 

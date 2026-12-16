@@ -1,6 +1,7 @@
 package com.duoc.gestion_movil_funcionarios.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.duoc.gestion_movil_funcionarios.LogedUser
 import com.duoc.gestion_movil_funcionarios.model.Documento
 import com.duoc.gestion_movil_funcionarios.model.EstadoDocumento
@@ -11,8 +12,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class DocumentoUiState(
+    val cargando: Boolean = false,
     val documentos: List<Documento> = emptyList(),
     val auditoria: List<RegistroAuditoria> = emptyList(),
     val mensaje: String? = null,
@@ -25,16 +28,31 @@ class DocumentoViewModel : ViewModel() {
     val uiState: StateFlow<DocumentoUiState> = _uiState.asStateFlow()
 
     fun cargarDocumentos(soloPropios: Boolean = false) {
-        val lista = if (soloPropios) {
-            DocumentoRepository.obtenerPorAutor(LogedUser.correo)
-        } else {
-            DocumentoRepository.obtenerTodos()
-        }
-        _uiState.update {
-            it.copy(
-                documentos = lista,
-                auditoria = DocumentoRepository.obtenerAuditoria()
-            )
+        viewModelScope.launch {
+            _uiState.update { it.copy(cargando = true, error = null) }
+            try {
+                val todos = DocumentoRepository.sincronizarDesdeApi()
+                val filtrados = if (soloPropios) {
+                    todos.filter { it.autorCorreo.equals(LogedUser.correo, ignoreCase = true) }
+                } else {
+                    todos
+                }
+                _uiState.update {
+                    it.copy(
+                        cargando = false,
+                        documentos = filtrados,
+                        auditoria = DocumentoRepository.obtenerAuditoria(),
+                        error = null
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        cargando = false,
+                        error = "Error al conectar con API REST: ${e.localizedMessage ?: "Servidor no disponible"}"
+                    )
+                }
+            }
         }
     }
 
@@ -49,32 +67,27 @@ class DocumentoViewModel : ViewModel() {
             return
         }
 
-        DocumentoRepository.agregarDocumento(
-            titulo = titulo,
-            tipo = tipo,
-            autorCorreo = LogedUser.correo,
-            autorNombre = LogedUser.nombre,
-            uriArchivo = uriArchivo,
-            rolUsuario = LogedUser.rol::class.simpleName ?: "Desconocido"
-        )
-        cargarDocumentos(soloPropios)
-        _uiState.update { it.copy(mensaje = "Documento cargado correctamente.", error = null) }
+        viewModelScope.launch {
+            _uiState.update { it.copy(cargando = true, error = null) }
+            try {
+                DocumentoRepository.agregarDocumentoApi(
+                    titulo = titulo,
+                    tipo = tipo,
+                    autorCorreo = LogedUser.correo,
+                    rolUsuario = LogedUser.rol::class.simpleName ?: "Desconocido"
+                )
+                cargarDocumentos(soloPropios)
+                _uiState.update { it.copy(cargando = false, mensaje = "Documento enviado al servidor (POST).", error = null) }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(cargando = false, error = "Error al enviar documento (POST): ${e.localizedMessage}")
+                }
+            }
+        }
     }
 
     fun aprobarDocumento(documentoId: String, observacion: String = "Aprobado conforme") {
-        val ok = DocumentoRepository.actualizarEstado(
-            documentoId = documentoId,
-            nuevoEstado = EstadoDocumento.APROBADO,
-            observacion = observacion,
-            revisorCorreo = LogedUser.correo,
-            revisorRol = LogedUser.rol::class.simpleName ?: "Desconocido"
-        )
-        if (ok) {
-            cargarDocumentos(soloPropios = false)
-            _uiState.update { it.copy(mensaje = "Documento aprobado.", error = null) }
-        } else {
-            _uiState.update { it.copy(error = "No se encontró el documento.") }
-        }
+        actualizarEstadoRemoto(documentoId, EstadoDocumento.APROBADO, observacion, "Documento aprobado en servidor (PUT).")
     }
 
     fun rechazarDocumento(documentoId: String, observacion: String) {
@@ -82,18 +95,32 @@ class DocumentoViewModel : ViewModel() {
             _uiState.update { it.copy(error = "Debes indicar un motivo para rechazar.") }
             return
         }
-        val ok = DocumentoRepository.actualizarEstado(
-            documentoId = documentoId,
-            nuevoEstado = EstadoDocumento.RECHAZADO,
-            observacion = observacion,
-            revisorCorreo = LogedUser.correo,
-            revisorRol = LogedUser.rol::class.simpleName ?: "Desconocido"
-        )
-        if (ok) {
-            cargarDocumentos(soloPropios = false)
-            _uiState.update { it.copy(mensaje = "Documento rechazado.", error = null) }
-        } else {
-            _uiState.update { it.copy(error = "No se encontró el documento.") }
+        actualizarEstadoRemoto(documentoId, EstadoDocumento.RECHAZADO, observacion, "Documento rechazado en servidor (PUT).")
+    }
+
+    private fun actualizarEstadoRemoto(
+        documentoId: String,
+        estado: EstadoDocumento,
+        observacion: String,
+        mensajeExito: String
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(cargando = true, error = null) }
+            try {
+                DocumentoRepository.actualizarEstadoApi(
+                    documentoId = documentoId,
+                    nuevoEstado = estado,
+                    observacion = observacion,
+                    revisorCorreo = LogedUser.correo,
+                    revisorRol = LogedUser.rol::class.simpleName ?: "Desconocido"
+                )
+                cargarDocumentos(soloPropios = false)
+                _uiState.update { it.copy(cargando = false, mensaje = mensajeExito, error = null) }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(cargando = false, error = "Error al actualizar estado (PUT): ${e.localizedMessage}")
+                }
+            }
         }
     }
 
